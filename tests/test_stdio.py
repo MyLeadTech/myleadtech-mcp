@@ -167,6 +167,18 @@ class TestStdio(unittest.TestCase):
         self.assertNotIn("max_chars", f.corps[0])
         self.assertEqual(f.corps[1]["max_chars"], 300)
 
+    def test_resolve_brand_transmis_seulement_si_pose(self):
+        f = self.faux([OK])
+        server.resolve_equipment("27TPA836")
+        server.resolve_equipment("27TPA836", brand="Carrier")
+        self.assertNotIn("brand", f.corps[0])
+        self.assertEqual(f.corps[1]["brand"], "Carrier")
+
+    def test_parcours_agent_dans_les_instructions(self):
+        texte = server.mcp.instructions
+        self.assertIn("resolve_equipment", texte)
+        self.assertIn("ambiguous", texte)
+
     def test_facturation_answer_exacte(self):
         desc = {t.name: t.description for t in asyncio.run(server.mcp.list_tools())}
         self.assertIn("established", desc["answer_hvac_question"])

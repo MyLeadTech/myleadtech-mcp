@@ -45,8 +45,10 @@ TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 mcp = FastMCP(
     "MyLeadTech",
     instructions=(
-        "HVAC service knowledge cited to OEM manual pages. Start with resolve_equipment "
-        "(not billed) when a model reference is known; answers are empty rather than guessed."
+        "HVAC service knowledge cited to OEM manual pages. When a model reference is known, call resolve_equipment "
+        "first (not billed), then pass brand and model_reference to answer_hvac_question or search_hvac_documents. "
+        "If the model is ambiguous, ask the technician which listed model applies; never guess a suffix. "
+        "Answers are empty rather than guessed."
     ),
 )
 
@@ -153,18 +155,28 @@ def _read(title: str, billed: bool = False) -> ToolAnnotations:
 @mcp.tool(
     name="resolve_equipment",
     title="Resolve HVAC equipment",
-    description="Resolve an HVAC model or nameplate reference to brand, family and documentation coverage. Not billed.",
+    description=("Resolve an HVAC model or nameplate reference to brand, family and documentation coverage. "
+                 "Spaces and dashes in the reference are optional. Pass the nameplate brand when known (display "
+                 "name or slug, any case): it separates brand clones sharing a reference. coverage=ambiguous "
+                 "(missing=disambiguating_suffix) lists candidates: ask the technician which one is on the "
+                 "nameplate, then pass it as model_reference. not_covered does not mean no manual: "
+                 "search_hvac_documents and answer_hvac_question still look for that model in the published "
+                 "documents. has_technical_documents=false means no service/installation/wiring document is linked. "
+                 "Not billed."),
     annotations=_read("Resolve HVAC equipment"),
 )
-def resolve_equipment(reference: str, market: str = "us", language: str = "en-US") -> dict[str, Any]:
-    return _json(_call("POST", "/v1/equipment/resolve",
-                       json={"reference": reference, "market": market, "language": language}))
+def resolve_equipment(reference: str, brand: str | None = None, market: str = "us",
+                      language: str = "en-US") -> dict[str, Any]:
+    body: dict[str, Any] = {"reference": reference, "market": market, "language": language}
+    if brand:  # absent = même corps qu'avant (brand optionnel)
+        body["brand"] = brand
+    return _json(_call("POST", "/v1/equipment/resolve", json=body))
 
 
 @mcp.tool(
     name="search_hvac_documents",
     title="Search HVAC documents",
-    description="Search OEM HVAC manuals by question, brand, model reference or fault code. Returns bounded passages with citations (document, page). Billed: 1 unit when status is ok.",
+    description="Search OEM HVAC manuals by question, brand, model reference or fault code. Returns bounded passages with citations (document, page). A model_reference that no published document mentions returns status=empty with missing=model_reference_unpublished; an ambiguous one returns needs_clarification. Neither is billed. brand: display name or slug, any case; with no model_reference, put the model in the question. Billed: 1 unit when status is ok.",
     annotations=_read("Search HVAC documents", billed=True),
 )
 def search_hvac_documents(question: str, brand: str | None = None, model_reference: str | None = None,
@@ -188,7 +200,7 @@ def get_hvac_source(source_id: str) -> dict[str, Any]:
 @mcp.tool(
     name="answer_hvac_question",
     title="Answer HVAC question",
-    description="Answer an HVAC service question with citations to the OEM manual page it came from. Returns empty rather than guessing when no source supports an answer. Billed: 1 unit when status is ok and at least one claim rests on a source established for the equipment; an ok answer from documentation not confirmed for the unit is not billed (usage.debited=false). audience: technician (default) or homeowner.",
+    description="Answer an HVAC service question with citations to the OEM manual page it came from. Returns empty rather than guessing when no source supports an answer: status=abstained (next_action=abstain), for example for a model_reference no published document mentions. An ambiguous model_reference returns needs_clarification (reason_code ambiguous_model) with choices: ask which one applies. Neither is billed. Billed: 1 unit when status is ok and at least one claim rests on a source established for the equipment; an ok answer from documentation not confirmed for the unit is not billed (usage.debited=false). audience: technician (default) or homeowner.",
     annotations=_read("Answer HVAC question", billed=True),
 )
 def answer_hvac_question(question: str, brand: str | None = None, model_reference: str | None = None,

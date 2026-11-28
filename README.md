@@ -17,7 +17,7 @@ This repository holds the connection details and registry metadata for the hoste
 
 | Tool | What it does | Parameters |
 | --- | --- | --- |
-| `resolve_equipment` | Turns a model or nameplate reference into brand and equipment, and reports coverage. Not billed. | `reference`, `market` (default `us`), `language` (default `en-US`) |
+| `resolve_equipment` | Turns a model or nameplate reference into brand and equipment, and reports coverage (`covered`, `family_only`, `ambiguous`, `not_covered`). Not billed. | `reference`, `brand`, `market` (default `us`), `language` (default `en-US`) |
 | `search_hvac_documents` | Finds passages and citations (document, page) in manufacturer documents. 1 unit when status is `ok`. | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `max_chars`, `operation_id` |
 | `get_hvac_source` | Returns a cited passage with bounded context. Not billed. | `source_id` |
 | `answer_hvac_question` | A written answer with page-level claims (`page_number`, `document_title`), `next_action`, a guarded one-sentence `summary` and a safety `notice`. 1 unit only when a claim rests on a source established for the equipment (see below). | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `audience`, `max_chars`, `operation_id` |
@@ -26,10 +26,28 @@ This repository holds the connection details and registry metadata for the hoste
 | `get_usage` | Plan, monthly allowance, units used and remaining, and `window_end`. Not billed. | none |
 
 - `operation_id` makes a retry replay the earlier result instead of charging again.
+- `brand` takes the brand as printed on the nameplate or its slug, in any case: `Carrier`, `Armstrong Air`, `Day & Night`, `armstrong_air`.
+- `model_reference` takes the model or series as read on the nameplate or named by the technician. Spaces and dashes are optional.
 - `audience`: `technician` (default) or `homeowner`; for a homeowner, answers that touch refrigerant, electrical or gas work set `requires_qualified_technician`.
 - `max_chars`: 80 to 1,200 characters per passage (default 480). Truncated passages say so (`truncated`, `truncation_reason`).
 - `answer_hvac_question` billing: an `ok` answer whose claims rest only on documentation not confirmed for your unit (for example a family-level manual) is **not billed**: `usage.debited` is `false`. Read `usage.debited` and `usage.units`, not `status`, to know what was charged.
 - Errors carry `request_id`, `code`, `message` and, when they apply, `param`, `doc_url` and `retry_after_seconds` (same body over REST and MCP). Codes: https://myleadtech.app/developers/docs#errors
+
+## Recommended agent flow
+
+1. **Resolve first** (free): `resolve_equipment` with the nameplate `reference` and `brand`.
+2. **Ambiguous model**: `coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]` and `candidates` lists the models that match. Ask the technician which one is on the nameplate. Never pick a suffix for them.
+3. **Ask**: send the question with the same `brand` and `model_reference` to `answer_hvac_question` (or `search_hvac_documents` for raw passages). `not_covered` from step 1 does not mean there is no manual: search and answers still look for that model in the published documents.
+4. **Read the status**, not just the HTTP code:
+
+| What you sent | `search_hvac_documents` | `answer_hvac_question` | Billed |
+| --- | --- | --- | --- |
+| A model found in the published documents | `ok` with passages | `ok` with claims | see Tools |
+| A model several units share | `needs_clarification`, `clarification.reason_code` = `ambiguous_model`, with `choices` | same | no |
+| A model no published document mentions | `empty`, `missing` = `["model_reference_unpublished"]` | `abstained`, `next_action` = `abstain` | no |
+| A brand but no model or fault code anywhere | `needs_clarification`, `reason_code` = `missing_model_or_code` | same | no |
+
+With only `brand` set, put the model in the question (`"How do I check the flame sensor on an A97US2VK furnace?"`): the answer comes from that brand's documents.
 
 ## Install
 
@@ -95,13 +113,30 @@ Any MCP client that supports remote Streamable HTTP servers: endpoint `https://m
 
 ## Example
 
-Call `answer_hvac_question` with:
+Step 1, `resolve_equipment` with `{ "reference": "27TPA836", "brand": "Carrier" }` (shortened):
 
 ```json
-{ "question": "What refrigerant does the EXA-36 use?", "brand": "example_air", "model_reference": "EXA-36-B2" }
+{
+  "contract_version": "ar-00/1",
+  "status": "ambiguous",
+  "coverage": "ambiguous",
+  "missing": ["disambiguating_suffix"],
+  "usage": { "operation": "resolve_equipment", "debited": false },
+  "brand": "carrier",
+  "candidates": [
+    { "reference": "27TPA824A**30*", "brand": "carrier", "coverage": "covered" },
+    { "reference": "27TPA836A**30*", "brand": "carrier", "coverage": "covered" }
+  ]
+}
 ```
 
-Response shape (**illustrative**, `ar-00/1`: invented ids and text, not a live call and not manufacturer content):
+The technician confirms the 36 model. Step 2, `answer_hvac_question` with:
+
+```json
+{ "question": "What refrigerant does it use?", "brand": "Carrier", "model_reference": "27TPA836A**30*" }
+```
+
+Response shape (**illustrative**, `ar-00/1`: invented ids and text, not manufacturer content):
 
 ```json
 {
