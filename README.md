@@ -20,7 +20,7 @@ This repository holds the connection details and registry metadata for the hoste
 | `resolve_equipment` | Turns a model or nameplate reference into brand and equipment, and reports coverage (`covered`, `family_only`, `ambiguous`, `not_covered`). Not billed. | `reference`, `brand`, `market` (default `us`), `language` (default `en-US`) |
 | `search_hvac_documents` | Finds passages and citations (document, page) in manufacturer documents. 1 unit when status is `ok`. | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `max_chars`, `operation_id` |
 | `get_hvac_source` | Returns a cited passage with bounded context. Not billed. | `source_id` |
-| `answer_hvac_question` | A written answer with page-level claims (`page_number`, `document_title`), `next_action`, a guarded one-sentence `summary` and a safety `notice`. 1 unit only when a claim rests on a source established for the equipment (see below). | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `audience`, `max_chars`, `operation_id` |
+| `answer_hvac_question` | A written answer with page-level claims (`page_number`, `document_title`), `next_action`, a guarded one-sentence `summary` and a safety `notice`. 1 unit when status is `ok` (see below). | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `audience`, `max_chars`, `operation_id` |
 | `lookup_fault_code` | The published meaning of a fault code, quoted verbatim with its page. No generation. A missing brand returns a clarification and an unpublished code returns empty; neither is billed. 1 unit when status is `ok`. | `code`, `brand`, `model_reference`, `language`, `operation_id` |
 | `get_hvac_document_page` | Page or zone cited, as a PNG image. The PDF is not provided. Not billed. | `document_version_id`, `page_number`, `format` (`png` only), `region` |
 | `get_usage` | Plan, monthly allowance, units used and remaining, and `window_end`. Not billed. | none |
@@ -30,7 +30,7 @@ This repository holds the connection details and registry metadata for the hoste
 - `model_reference` takes the model or series as read on the nameplate or named by the technician. Spaces and dashes are optional.
 - `audience`: `technician` (default) or `homeowner`; for a homeowner, answers that touch refrigerant, electrical or gas work set `requires_qualified_technician`.
 - `max_chars`: 80 to 1,200 characters per passage (default 480). Truncated passages say so (`truncated`, `truncation_reason`).
-- `answer_hvac_question` billing: an `ok` answer whose claims rest only on documentation not confirmed for your unit (for example a family-level manual) is **not billed**: `usage.debited` is `false`. Read `usage.debited` and `usage.units`, not `status`, to know what was charged.
+- `answer_hvac_question` billing (since 2026-11-28): 1 unit when `status` is `ok`, whether the cited documentation is published for your exact unit or for its family; `limits` and each passage's `applicability` say which. `abstained`, `needs_clarification` and `empty` are not billed. Read `usage.debited` and `usage.units` to know what was charged.
 - Errors carry `request_id`, `code`, `message` and, when they apply, `param`, `doc_url` and `retry_after_seconds` (same body over REST and MCP). Codes: https://myleadtech.app/developers/docs#errors
 
 ## Recommended agent flow

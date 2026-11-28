@@ -200,7 +200,7 @@ def get_hvac_source(source_id: str) -> dict[str, Any]:
 @mcp.tool(
     name="answer_hvac_question",
     title="Answer HVAC question",
-    description="Answer an HVAC service question with citations to the OEM manual page it came from. Returns empty rather than guessing when no source supports an answer: status=abstained (next_action=abstain), for example for a model_reference no published document mentions. An ambiguous model_reference returns needs_clarification (reason_code ambiguous_model) with choices: ask which one applies. Neither is billed. Billed: 1 unit when status is ok and at least one claim rests on a source established for the equipment; an ok answer from documentation not confirmed for the unit is not billed (usage.debited=false). audience: technician (default) or homeowner.",
+    description="Answer an HVAC service question with citations to the OEM manual page it came from. Returns empty rather than guessing when no source supports an answer: status=abstained (next_action=abstain), for example for a model_reference no published document mentions. An ambiguous model_reference returns needs_clarification (reason_code ambiguous_model) with choices: ask which one applies. Neither is billed. Billed: 1 unit when status is ok, whether the cited documentation is published for your exact unit or for its family (limits and each passage's applicability say which). abstained, needs_clarification and empty are not billed. audience: technician (default) or homeowner.",
     annotations=_read("Answer HVAC question", billed=True),
 )
 def answer_hvac_question(question: str, brand: str | None = None, model_reference: str | None = None,

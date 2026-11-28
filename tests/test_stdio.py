@@ -181,7 +181,9 @@ class TestStdio(unittest.TestCase):
 
     def test_facturation_answer_exacte(self):
         desc = {t.name: t.description for t in asyncio.run(server.mcp.list_tools())}
-        self.assertIn("established", desc["answer_hvac_question"])
+        # DEC-218 (28/11/2026) : ok = 1 unité, documentation de l'unité exacte ou de sa famille.
+        self.assertIn("or for its family", desc["answer_hvac_question"])
+        self.assertIn("abstained, needs_clarification and empty are not billed", desc["answer_hvac_question"])
         self.assertNotIn("Billed: 1 unit when status is ok. audience", desc["answer_hvac_question"])
 
     def test_aucune_cle_dans_les_fichiers_publies(self):
