@@ -113,7 +113,7 @@ Any MCP client that supports remote Streamable HTTP servers: endpoint `https://m
 
 ## Example
 
-Real production responses, captured on 2026-11-28. "Shortened" means fields or list items left out; every value shown is exactly what the API returned, manual text included.
+Real production responses, captured on 2026-11-28 (the answers example after that day's billing change). "Shortened" means fields or list items left out; every value shown is exactly what the API returned, manual text included.
 
 Step 1, `resolve_equipment` with `{ "reference": "27TPA836", "brand": "Carrier" }` (shortened: envelope fields left out):
 
@@ -178,27 +178,27 @@ Response (shortened: 2 of the 4 claims; passages and envelope left out):
   "partial": true,
   "usage": {
     "operation": "answer",
-    "debited": false,
-    "units": null,
-    "remaining": null,
-    "window_end": null
+    "debited": true,
+    "units": 1.0,
+    "remaining": 32.0,
+    "window_end": "2026-12-01T00:00:00+00:00"
   },
   "next_action": "answer",
-  "summary": "Refrigerant | Puron Advance™ (R-454B) Refrigerant",
+  "summary": "Refrigerant: Puron Advance™ (R-454B) Refrigerant.",
   "summary_source_ids": [
     "chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd"
   ],
-  "answer": "It uses Puron Advance™ (R-454B) refrigerant. The unit is noted for use with R-454B indoor units only.",
+  "answer": "It uses Puron Advance™ (R-454B) refrigerant.",
   "claims": [
     {
-      "text": "Refrigerant | Puron Advance™ (R-454B) Refrigerant",
+      "text": "Refrigerant: Puron Advance™ (R-454B) Refrigerant.",
       "source_id": "chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd",
       "page_number": 2,
       "document_title": "Product Data",
       "citation_window_id": "cw:chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd:p2:b315ddd46-7e9f-4e29-8289-82bac3292f99"
     },
     {
-      "text": "27TPA8 Performance™ Series 2-Stage Heat Pump with Puron Advance™ (R-454B) Refrigerant and InteliSense™ Technology 2 - 5 Tons",
+      "text": "For use with R-454B indoor units only.",
       "source_id": "chunk:197ae2c1-cf4e-48e9-aad0-ec75a0dcf59e",
       "page_number": 1,
       "document_title": "Installation Instructions",
@@ -206,13 +206,14 @@ Response (shortened: 2 of the 4 claims; passages and envelope left out):
     }
   ],
   "limits": [
+    "The passages identify the refrigerant as Puron Advance™ (R-454B) and note it is a flammable refrigerant requiring recovery equipment certified for flammable refrigerants; no additional refrigerant specifications are provided here.",
     "Applicability of a cited source is not established to your equipment (family_only).",
     "Cited sources are candidate documentation only; applicability to the requested equipment is not established."
   ]
 }
 ```
 
-`debited` is `false` here: the cited manuals cover the 27TPA8 family, not this exact unit (`limits` says so), so the `ok` answer is not billed. An answer whose claim rests on a passage whose `applicability` is `established` (a document published for that exact unit) costs 1 unit. The cited page is available as a PNG image through `get_hvac_document_page`.
+`debited` is `true`: an `ok` answer costs 1 unit, even though the cited manuals cover the 27TPA8 family rather than this exact unit (`limits` and each passage's `applicability` say so). `abstained`, `needs_clarification` and `empty` are not billed. The cited page is available as a PNG image through `get_hvac_document_page`.
 
 ## Links
 
