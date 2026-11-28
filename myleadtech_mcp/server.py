@@ -160,8 +160,9 @@ def _read(title: str, billed: bool = False) -> ToolAnnotations:
                  "name or slug, any case): it separates brand clones sharing a reference. coverage=ambiguous "
                  "(missing=disambiguating_suffix) lists candidates: ask the technician which one is on the "
                  "nameplate, then pass it as model_reference. not_covered does not mean no manual: "
-                 "search_hvac_documents and answer_hvac_question still look for that model in the published "
-                 "documents. has_technical_documents=false means no service/installation/wiring document is linked. "
+                 "cited_in_published_documents=true means published documents cite this reference, and "
+                 "search_hvac_documents, answer_hvac_question and lookup_fault_code still serve it from them. "
+                 "has_technical_documents=false means no service/installation/wiring document is linked. "
                  "Not billed."),
     annotations=_read("Resolve HVAC equipment"),
 )
@@ -259,7 +260,9 @@ def register_optional_tools() -> None:
             title="Look up a fault code",
             description="Look up a published fault code and return its meaning quoted verbatim from the OEM "
                         "manual, with citations. No generation. A missing brand returns a clarification and an "
-                        "unpublished code returns empty; neither is billed. Billed: 1 unit when status is ok.",
+                        "unpublished code returns empty; neither is billed. A model_reference is read in the "
+                        "documents published for it or that cite it, a series name included (926TC). "
+                        "Billed: 1 unit when status is ok.",
             annotations=_read("Look up a fault code", billed=True),
         )(lookup_fault_code)
 
