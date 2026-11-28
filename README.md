@@ -113,19 +113,52 @@ Any MCP client that supports remote Streamable HTTP servers: endpoint `https://m
 
 ## Example
 
-Step 1, `resolve_equipment` with `{ "reference": "27TPA836", "brand": "Carrier" }` (shortened):
+Real production responses, captured on 2026-11-28. "Shortened" means fields or list items left out; every value shown is exactly what the API returned, manual text included.
+
+Step 1, `resolve_equipment` with `{ "reference": "27TPA836", "brand": "Carrier" }` (shortened: envelope fields left out):
 
 ```json
 {
   "contract_version": "ar-00/1",
   "status": "ambiguous",
   "coverage": "ambiguous",
-  "missing": ["disambiguating_suffix"],
-  "usage": { "operation": "resolve_equipment", "debited": false },
+  "missing": [
+    "disambiguating_suffix"
+  ],
+  "usage": {
+    "operation": "resolve_equipment",
+    "debited": false,
+    "units": null,
+    "remaining": null,
+    "window_end": null
+  },
   "brand": "carrier",
+  "family": "27tpa8",
   "candidates": [
-    { "reference": "27TPA824A**30*", "brand": "carrier", "coverage": "covered" },
-    { "reference": "27TPA836A**30*", "brand": "carrier", "coverage": "covered" }
+    {
+      "reference": "27TPA824A**30*",
+      "brand": "carrier",
+      "product_id": "6b8f7619-ed54-4156-b2d7-9bdaa958c082",
+      "coverage": "covered"
+    },
+    {
+      "reference": "27TPA836A**30*",
+      "brand": "carrier",
+      "product_id": "079290b9-53f5-4463-b72f-893c8e6c60cc",
+      "coverage": "covered"
+    },
+    {
+      "reference": "27TPA848A**30*",
+      "brand": "carrier",
+      "product_id": "7ef6b207-67b2-4b99-aac4-3e087c8fba2e",
+      "coverage": "covered"
+    },
+    {
+      "reference": "27TPA860A**30*",
+      "brand": "carrier",
+      "product_id": "b7ae5a52-2747-4162-9baa-bf78888efd20",
+      "coverage": "covered"
+    }
   ]
 }
 ```
@@ -136,53 +169,50 @@ The technician confirms the 36 model. Step 2, `answer_hvac_question` with:
 { "question": "What refrigerant does it use?", "brand": "Carrier", "model_reference": "27TPA836A**30*" }
 ```
 
-Response shape (**illustrative**, `ar-00/1`: invented ids and text, not manufacturer content):
+Response (shortened: 2 of the 4 claims; passages and envelope left out):
 
 ```json
 {
-  "request_id": "00000000-0000-4000-8000-0000000000a1",
   "contract_version": "ar-00/1",
   "status": "ok",
-  "partial": false,
-  "missing": [],
-  "degraded": [],
+  "partial": true,
   "usage": {
     "operation": "answer",
-    "debited": true,
-    "units": 1,
-    "remaining": 98
+    "debited": false,
+    "units": null,
+    "remaining": null,
+    "window_end": null
   },
   "next_action": "answer",
-  "summary": "Illustrative summary: this example unit uses refrigerant R-000.",
-  "summary_source_ids": ["chunk:00000000-0000-4000-8000-000000000001"],
-  "answer": "Illustrative answer: this example unit uses refrigerant R-000.",
+  "summary": "Refrigerant | Puron Advance™ (R-454B) Refrigerant",
+  "summary_source_ids": [
+    "chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd"
+  ],
+  "answer": "It uses Puron Advance™ (R-454B) refrigerant. The unit is noted for use with R-454B indoor units only.",
   "claims": [
     {
-      "text": "Illustrative claim: the unit uses refrigerant R-000.",
-      "source_id": "chunk:00000000-0000-4000-8000-000000000001",
+      "text": "Refrigerant | Puron Advance™ (R-454B) Refrigerant",
+      "source_id": "chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd",
+      "page_number": 2,
+      "document_title": "Product Data",
+      "citation_window_id": "cw:chunk:adda2215-c1f3-40bb-8bcf-90f447a8abcd:p2:b315ddd46-7e9f-4e29-8289-82bac3292f99"
+    },
+    {
+      "text": "27TPA8 Performance™ Series 2-Stage Heat Pump with Puron Advance™ (R-454B) Refrigerant and InteliSense™ Technology 2 - 5 Tons",
+      "source_id": "chunk:197ae2c1-cf4e-48e9-aad0-ec75a0dcf59e",
       "page_number": 1,
-      "document_title": "Illustrative product data"
+      "document_title": "Installation Instructions",
+      "citation_window_id": "cw:chunk:197ae2c1-cf4e-48e9-aad0-ec75a0dcf59e:p1:b59cf957d-4c75-40c8-929e-cbc18bafc2f3"
     }
   ],
-  "requires_qualified_technician": false,
-  "notice": "Manufacturer documentation, not verified by MyLeadTech for your installation. Work on refrigerant, electrical or gas systems requires a qualified technician.",
-  "limits": [],
-  "passages": [
-    {
-      "source_id": "chunk:00000000-0000-4000-8000-000000000001",
-      "document_version_id": "00000000-0000-4000-8000-000000000002",
-      "document_type": "product_data",
-      "text": "Illustrative passage text, invented for this README.",
-      "pages": [1],
-      "applicability": "established",
-      "rank": 1,
-      "citations": []
-    }
+  "limits": [
+    "Applicability of a cited source is not established to your equipment (family_only).",
+    "Cited sources are candidate documentation only; applicability to the requested equipment is not established."
   ]
 }
 ```
 
-Here `debited` is `true` because the claim rests on a passage whose `applicability` is `established`. With documentation not confirmed for the unit, the same `ok` answer comes back with `debited: false` and no unit charged. The cited page is available as a PNG image through `get_hvac_document_page`.
+`debited` is `false` here: the cited manuals cover the 27TPA8 family, not this exact unit (`limits` says so), so the `ok` answer is not billed. An answer whose claim rests on a passage whose `applicability` is `established` (a document published for that exact unit) costs 1 unit. The cited page is available as a PNG image through `get_hvac_document_page`.
 
 ## Links
 

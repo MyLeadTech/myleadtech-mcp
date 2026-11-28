@@ -184,12 +184,12 @@ class TestStdio(unittest.TestCase):
         self.assertIn("established", desc["answer_hvac_question"])
         self.assertNotIn("Billed: 1 unit when status is ok. audience", desc["answer_hvac_question"])
 
-    def test_aucun_id_reel_dans_les_fichiers_publies(self):
-        uuid_re = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+    def test_aucune_cle_dans_les_fichiers_publies(self):
+        # 28/11/2026 : les exemples sont des réponses RÉELLES (identifiants et extraits compris, décision du
+        # porteur) ; seul un secret ne doit jamais apparaître.
+        cle_re = re.compile(r"mlt_(?:np|live|test)_[A-Za-z0-9]{8,}|sk_live_|ghp_[A-Za-z0-9]{20,}|npg_[A-Za-z0-9]{8,}")
         for chemin in list(RACINE.glob("*.md")) + list(RACINE.glob("*.json")) + list((RACINE / "docs").rglob("*.md")):
-            for u in uuid_re.findall(chemin.read_text()):
-                self.assertTrue(u.startswith("00000000-0000-4000-8000-"), f"{chemin.name}: {u}")
-
+            self.assertIsNone(cle_re.search(chemin.read_text()), chemin.name)
 
 if __name__ == "__main__":
     unittest.main()
