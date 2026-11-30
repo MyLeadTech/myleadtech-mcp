@@ -145,7 +145,7 @@ class TestStdio(unittest.TestCase):
         noms = {t.name for t in asyncio.run(server.mcp.list_tools())}
         self.assertEqual(noms, {"resolve_equipment", "search_hvac_documents", "get_hvac_source",
                                 "answer_hvac_question", "get_hvac_document_page", "get_usage",
-                                "lookup_fault_code"})  # 7 outils = server-card en production (14/11)
+                                "lookup_fault_code", "list_covered_brands"})  # 8 outils = server-card hebergee
 
     def test_lookup_fault_code_retire_par_drapeau_0(self):
         import os
@@ -166,6 +166,22 @@ class TestStdio(unittest.TestCase):
         server.answer_hvac_question("q", max_chars=300)
         self.assertNotIn("max_chars", f.corps[0])
         self.assertEqual(f.corps[1]["max_chars"], 300)
+
+    def test_resolve_accepte_model_reference_comme_alias(self):
+        f = self.faux([OK])
+        server.resolve_equipment(model_reference="27TPA836", brand="Carrier")
+        self.assertEqual(f.corps[0]["reference"], "27TPA836")
+        with self.assertRaises(RuntimeError):
+            server.resolve_equipment()
+
+    def test_list_covered_brands_appelle_la_route_rest(self):
+        f = self.faux([(200, {"brands": []}, {})])
+        self.assertEqual(server.list_covered_brands(), {"brands": []})
+
+    def test_instructions_courtes_sans_resolve_obligatoire(self):
+        texte = server.mcp.instructions
+        self.assertNotIn("first", texte)
+        self.assertIn("list_covered_brands", texte)
 
     def test_resolve_brand_transmis_seulement_si_pose(self):
         f = self.faux([OK])

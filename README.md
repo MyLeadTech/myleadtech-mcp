@@ -1,5 +1,7 @@
 # MyLeadTech MCP
 
+> **FROZEN (30/11/2026): the local stdio package in this repository is frozen — no new features, not published to PyPI, no release planned.** Use the hosted server, `https://mcp.myleadtech.app/mcp/` (Streamable HTTP, API key in `Authorization: Bearer`). It is the reference implementation and the only one kept up to date. The stdio code below stays for reading and for clients that cannot reach the hosted endpoint.
+
 HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.
 
 This repository holds the connection details and registry metadata for the hosted MyLeadTech MCP server (the server itself runs at the endpoint below), plus a small local stdio server (`myleadtech_mcp/`) that forwards the same tools to the MyLeadTech REST API with your key.
@@ -9,7 +11,7 @@ This repository holds the connection details and registry metadata for the hoste
 - **Auth:** API key from the [MyLeadTech dashboard](https://web.myleadtech.app), sent as `Authorization: Bearer <api_key>`. The site also lists OAuth sign-in with a MyLeadTech account for clients that support it.
 - **Brands served:** the top 50 US HVAC brands — full list: [myleadtech.app/brands](https://myleadtech.app/brands)
 - **Contract:** `ar-00/1` (every response carries `contract_version` and the `MLT-Contract` header). Adding a field is not a breaking change; a breaking change ships as a new contract version with 12 months notice.
-- **Server card:** `https://mcp.myleadtech.app/.well-known/mcp/server-card.json` (same 7 tools as `tools/list`).
+- **Server card:** `https://mcp.myleadtech.app/.well-known/mcp/server-card.json` (same 8 tools as `tools/list`).
 - **Plans:** Sandbox 100 free units a month; Builder 2,000 and Production 15,000 units a month per company ([pricing](https://myleadtech.app/pricing#api)). Equipment lookups, sources, pages, usage, clarifying questions and empty results don't count. A retried request with the same `operation_id` / idempotency key is never charged twice (keys kept 7 days).
 - **Rate limits:** 60 searches and fault-code lookups, 30 answers per minute (per server instance). A refused call returns `rate_limited` with `retry_after_seconds` and is not charged.
 
@@ -17,12 +19,13 @@ This repository holds the connection details and registry metadata for the hoste
 
 | Tool | What it does | Parameters |
 | --- | --- | --- |
-| `resolve_equipment` | Turns a model or nameplate reference into brand and equipment, and reports coverage (`covered`, `family_only`, `ambiguous`, `not_covered`). With `not_covered`, `cited_in_published_documents: true` says published documents still cite that reference. Not billed. | `reference`, `brand`, `market` (default `us`), `language` (default `en-US`) |
+| `resolve_equipment` | Lists the candidates of an ambiguous model, or turns a nameplate reference into brand and equipment and reports coverage (`covered`, `family_only`, `ambiguous`, `cited_only`, `not_covered`). `cited_only`: the catalogue does not list the reference but published documents cite it (`published_documents`); the other tools serve it from them. `not_covered`: no published document cites it. Not needed before `answer_hvac_question` or `lookup_fault_code`. Not billed. | `reference` (alias `model_reference`), `brand`, `market` (default `us`), `language` (default `en-US`) |
 | `search_hvac_documents` | Finds passages and citations (document, page) in manufacturer documents. 1 unit when status is `ok`. | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `max_chars`, `operation_id` |
 | `get_hvac_source` | Returns a cited passage with bounded context. Not billed. | `source_id` |
 | `answer_hvac_question` | A written answer with page-level claims (`page_number`, `document_title`), `next_action`, a guarded one-sentence `summary` and a safety `notice`. 1 unit when status is `ok` (see below). | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `audience`, `max_chars`, `operation_id` |
 | `lookup_fault_code` | The published meaning of a fault code, quoted verbatim with its page. No generation. A missing brand returns a clarification and an unpublished code returns empty; neither is billed. `model_reference` may be a series name (`926TC`): it is read in the documents that cite it. 1 unit when status is `ok`. | `code`, `brand`, `model_reference`, `language`, `operation_id` |
 | `get_hvac_document_page` | Page or zone cited, as a PNG image. The PDF is not provided. Not billed. | `document_version_id`, `page_number`, `format` (`png` only), `region` |
+| `list_covered_brands` | The brands whose manuals are published, with models, generic references and documents per brand (same data as `GET /v1/catalog/brands`). Not billed. | none |
 | `get_usage` | Plan, monthly allowance, units used and remaining, and `window_end`. Not billed. | none |
 
 - `operation_id` makes a retry replay the earlier result instead of charging again.
@@ -35,9 +38,9 @@ This repository holds the connection details and registry metadata for the hoste
 
 ## Recommended agent flow
 
-1. **Resolve first** (free): `resolve_equipment` with the nameplate `reference` and `brand`.
-2. **Ambiguous model**: `coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]` and `candidates` lists the models that match. Ask the technician which one is on the nameplate. Never pick a suffix for them.
-3. **Ask**: send the question with the same `brand` and `model_reference` to `answer_hvac_question` (or `search_hvac_documents` for raw passages). `not_covered` from step 1 does not mean there is no manual: when `cited_in_published_documents` is `true`, search, answers and `lookup_fault_code` still serve that model from the documents that cite it.
+1. **Ask directly**: send the question (or the code) with the `brand` and `model_reference` exactly as written on the nameplate to `answer_hvac_question`, `lookup_fault_code` or `search_hvac_documents`. No pre-check is needed.
+2. **Ambiguous model**: the call returns `needs_clarification` (`reason_code` `ambiguous_model`) with `choices`; `resolve_equipment` lists the same candidates (`coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]`). Ask the technician which one is on the nameplate. Never pick a suffix for them.
+3. **Coverage check (optional)**: `resolve_equipment` says `cited_only` when the catalogue does not list a reference but published documents cite it (they are in `published_documents`; search, answers and `lookup_fault_code` serve them). `not_covered` means no published document cites it. `list_covered_brands` tells which brands are served.
 4. **Read the status**, not just the HTTP code:
 
 | What you sent | `search_hvac_documents` | `answer_hvac_question` | Billed |
@@ -96,7 +99,7 @@ Paste into `.vscode/mcp.json`:
 
 The repository also ships a local stdio server. It calls the MyLeadTech REST API with your key; no manual or index is bundled in this repository.
 
-Tools: the same seven as the hosted server. `lookup_fault_code` is on by default since 0.4.0; set `MYLEADTECH_ENABLE_LOOKUP_FAULT_CODE=0` to leave it out.
+Tools: the same eight as the hosted server. `lookup_fault_code` is on by default since 0.4.0; set `MYLEADTECH_ENABLE_LOOKUP_FAULT_CODE=0` to leave it out.
 
 ```bash
 pip install .

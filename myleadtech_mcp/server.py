@@ -1,6 +1,6 @@
-"""MyLeadTech HVAC MCP server (stdio).
+"""MyLeadTech HVAC MCP server (stdio) — FROZEN: use the hosted server, https://mcp.myleadtech.app/mcp/ .
 
-Local MCP server: it runs on your machine and exposes the same seven read-only
+Local MCP server: it runs on your machine and exposes the same eight read-only
 tools as the hosted server (https://mcp.myleadtech.app/mcp/).
 Each tool calls the MyLeadTech REST API (https://api.myleadtech.app/v1) with your
 API key. The manuals and the index stay on the MyLeadTech side: nothing is
@@ -45,10 +45,10 @@ TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 mcp = FastMCP(
     "MyLeadTech",
     instructions=(
-        "HVAC service knowledge cited to OEM manual pages. When a model reference is known, call resolve_equipment "
-        "first (not billed), then pass brand and model_reference to answer_hvac_question or search_hvac_documents. "
-        "If the model is ambiguous, ask the technician which listed model applies; never guess a suffix. "
-        "Answers are empty rather than guessed."
+        "HVAC service answers cited to OEM manual pages. Call answer_hvac_question or lookup_fault_code directly with "
+        "the brand and model_reference exactly as written on the nameplate; use resolve_equipment only to list "
+        "candidates when the model is ambiguous (ask the technician which one applies, never guess a suffix). "
+        "list_covered_brands names the brands served. Answers are empty rather than guessed."
     ),
 )
 
@@ -155,20 +155,24 @@ def _read(title: str, billed: bool = False) -> ToolAnnotations:
 @mcp.tool(
     name="resolve_equipment",
     title="Resolve HVAC equipment",
-    description=("Resolve an HVAC model or nameplate reference to brand, family and documentation coverage. "
-                 "Spaces and dashes in the reference are optional. Pass the nameplate brand when known (display "
-                 "name or slug, any case): it separates brand clones sharing a reference. coverage=ambiguous "
-                 "(missing=disambiguating_suffix) lists candidates: ask the technician which one is on the "
-                 "nameplate, then pass it as model_reference. not_covered does not mean no manual: "
-                 "cited_in_published_documents=true means published documents cite this reference, and "
-                 "search_hvac_documents, answer_hvac_question and lookup_fault_code still serve it from them. "
+    description=("List the candidates of an ambiguous HVAC model, or resolve a nameplate reference to brand, family and "
+                 "documentation coverage. Not needed before answer_hvac_question, search_hvac_documents or "
+                 "lookup_fault_code: they take the reference as written. Pass the nameplate brand when known "
+                 "(display name or slug, any case). The reference is `reference` (alias model_reference); spaces and "
+                 "dashes are optional. coverage=ambiguous (missing=disambiguating_suffix) lists candidates: ask the "
+                 "technician which one is on the nameplate, then pass it as model_reference. coverage=cited_only "
+                 "means the catalogue does not list it but published_documents cite it: the other tools serve it from "
+                 "them. not_covered means no published document cites it. "
                  "has_technical_documents=false means no service/installation/wiring document is linked. "
                  "Not billed."),
     annotations=_read("Resolve HVAC equipment"),
 )
-def resolve_equipment(reference: str, brand: str | None = None, market: str = "us",
-                      language: str = "en-US") -> dict[str, Any]:
-    body: dict[str, Any] = {"reference": reference, "market": market, "language": language}
+def resolve_equipment(reference: str | None = None, brand: str | None = None, market: str = "us",
+                      language: str = "en-US", model_reference: str | None = None) -> dict[str, Any]:
+    ref = reference or model_reference  # model_reference = alias (nom des autres outils)
+    if not ref:
+        raise RuntimeError("invalid_request: Missing required parameter 'reference' (alias: model_reference). (request_id=none)")
+    body: dict[str, Any] = {"reference": ref, "market": market, "language": language}
     if brand:  # absent = même corps qu'avant (brand optionnel)
         body["brand"] = brand
     return _json(_call("POST", "/v1/equipment/resolve", json=body))
@@ -229,6 +233,18 @@ def get_hvac_document_page(document_version_id: str, page_number: int, region: s
     if response.status_code >= 400:
         _json(response)
     return Image(data=response.content, format="png")
+
+
+@mcp.tool(
+    name="list_covered_brands",
+    title="List covered brands",
+    description=("List the HVAC brands whose manuals are published, with how many models, generic references and "
+                 "documents each has. Use it to tell the technician which brands are covered. Same data as "
+                 "GET /v1/catalog/brands. Not billed."),
+    annotations=_read("List covered brands"),
+)
+def list_covered_brands() -> dict[str, Any]:
+    return _json(_call("GET", "/v1/catalog/brands"))
 
 
 @mcp.tool(

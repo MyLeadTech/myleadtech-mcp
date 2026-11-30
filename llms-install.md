@@ -29,4 +29,4 @@ This is a **remote** MCP server. There is nothing to clone, build or run locally
 
 ## Tools
 
-Seven read-only tools: `resolve_equipment`, `search_hvac_documents`, `get_hvac_source`, `get_hvac_document_page`, `answer_hvac_question`, `lookup_fault_code`, `get_usage`. The local stdio server in this repository exposes the same seven. Billing, limits and errors: https://myleadtech.app/developers/docs ; install guide: https://myleadtech.app/developers/mcp
+Eight read-only tools: `resolve_equipment`, `search_hvac_documents`, `get_hvac_source`, `get_hvac_document_page`, `answer_hvac_question`, `lookup_fault_code`, `list_covered_brands`, `get_usage`. The local stdio server in this repository (frozen since 30/11/2026, use the hosted server) exposes the same eight. Billing, limits and errors: https://myleadtech.app/developers/docs ; install guide: https://myleadtech.app/developers/mcp
