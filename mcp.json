@@ -3,7 +3,10 @@
   "mcpServers": {
     "myleadtech": {
       "type": "streamable-http",
-      "url": "https://mcp.myleadtech.app/mcp/"
+      "url": "https://mcp.myleadtech.app/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${MYLEADTECH_API_KEY}"
+      }
     }
   }
 }

@@ -21,9 +21,9 @@ This repository holds the connection details and registry metadata for the hoste
 | --- | --- | --- |
 | `resolve_equipment` | Lists the candidates of an ambiguous model, or turns a nameplate reference into brand and equipment and reports coverage (`covered`, `family_only`, `ambiguous`, `cited_only`, `not_covered`). `cited_only`: the catalogue does not list the reference but published documents cite it (`published_documents`); the other tools serve it from them. `not_covered`: no published document cites it. Not needed before `answer_hvac_question` or `lookup_fault_code`. Not billed. | `reference` (alias `model_reference`), `brand`, `market` (default `us`), `language` (default `en-US`) |
 | `search_hvac_documents` | Finds passages and citations (document, page) in manufacturer documents. 1 unit when status is `ok`. | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `max_chars`, `operation_id` |
-| `get_hvac_source` | Returns a cited passage with bounded context. Not billed. | `source_id` |
+| `get_hvac_source` | Returns a cited passage with bounded context (default 4,000 chars). Not billed. | `source_id`, `max_chars` (optional, 80–8,000, default 4,000) |
 | `answer_hvac_question` | A written answer with page-level claims (`page_number`, `document_title`), `next_action`, a guarded one-sentence `summary` and a safety `notice`. 1 unit when status is `ok` (see below). | `question`, `brand`, `model_reference`, `fault_code`, `language`, `limit` (default 5), `audience`, `max_chars`, `operation_id` |
-| `lookup_fault_code` | The published meaning of a fault code, quoted verbatim with its page. No generation. A missing brand returns a clarification and an unpublished code returns empty; neither is billed. `model_reference` may be a series name (`926TC`): it is read in the documents that cite it. 1 unit when status is `ok`. | `code`, `brand`, `model_reference`, `language`, `operation_id` |
+| `lookup_fault_code` | The published meaning of a fault code, quoted verbatim with its page. No generation. A missing brand returns a clarification and an unpublished code returns empty; neither is billed. `model_reference` may be a series name (`926TC`): it is read in the documents that cite it. 1 unit when status is `ok`. | `code`, `brand`, `model_reference`, `language`, `equipment_family` (optional), `operation_id` |
 | `get_hvac_document_page` | Page or zone cited, as a PNG image. The PDF is not provided. Not billed. | `document_version_id`, `page_number`, `format` (`png` only), `region` |
 | `list_covered_brands` | The brands whose manuals are published, with models, generic references and documents per brand (same data as `GET /v1/catalog/brands`). Not billed. | none |
 | `get_usage` | Plan, monthly allowance, units used and remaining, and `window_end`. Not billed. | none |
@@ -32,21 +32,21 @@ This repository holds the connection details and registry metadata for the hoste
 - `brand` takes the brand as printed on the nameplate or its slug, in any case: `Carrier`, `Armstrong Air`, `Day & Night`, `armstrong_air`.
 - `model_reference` takes the model or series as read on the nameplate or named by the technician. Spaces and dashes are optional.
 - `audience`: `technician` (default) or `homeowner`; for a homeowner, answers that touch refrigerant, electrical or gas work set `requires_qualified_technician`.
-- `max_chars`: 80 to 1,200 characters per passage (default 480). Truncated passages say so (`truncated`, `truncation_reason`).
+- `max_chars`: 80 to 3,200 characters per passage (default 480) on `search_hvac_documents` and `answer_hvac_question`, and 80 to 8,000 (default 4,000) on `get_hvac_source`. Truncated passages say so (`truncated`, `truncation_reason`).
 - `answer_hvac_question` billing (since 2026-11-28): 1 unit when `status` is `ok`, whether the cited documentation is published for your exact unit or for its family; `limits` and each passage's `applicability` say which. `abstained`, `needs_clarification` and `empty` are not billed. Read `usage.debited` and `usage.units` to know what was charged.
 - Errors carry `request_id`, `code`, `message` and, when they apply, `param`, `doc_url` and `retry_after_seconds` (same body over REST and MCP). Codes: https://myleadtech.app/developers/docs#errors
 
 ## Recommended agent flow
 
 1. **Ask directly**: send the question (or the code) with the `brand` and `model_reference` exactly as written on the nameplate to `answer_hvac_question`, `lookup_fault_code` or `search_hvac_documents`. No pre-check is needed.
-2. **Ambiguous model**: the call returns `needs_clarification` (`reason_code` `ambiguous_model`) with `choices`; `resolve_equipment` lists the same candidates (`coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]`). Ask the technician which one is on the nameplate. Never pick a suffix for them.
+2. **Ambiguous model**: an ambiguous (partial) `model_reference` is first searched in the question text (`missing` includes `model_reference_ambiguous` when passages are found). Only when nothing is found does the call return `needs_clarification` (`reason_code` `ambiguous_model`) with `choices`; `resolve_equipment` lists the same candidates (`coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]`). Ask the technician which one is on the nameplate. Never pick a suffix for them.
 3. **Coverage check (optional)**: `resolve_equipment` says `cited_only` when the catalogue does not list a reference but published documents cite it (they are in `published_documents`; search, answers and `lookup_fault_code` serve them). `not_covered` means no published document cites it. `list_covered_brands` tells which brands are served.
 4. **Read the status**, not just the HTTP code:
 
 | What you sent | `search_hvac_documents` | `answer_hvac_question` | Billed |
 | --- | --- | --- | --- |
 | A model found in the published documents | `ok` with passages | `ok` with claims | see Tools |
-| A model several units share | `needs_clarification`, `clarification.reason_code` = `ambiguous_model`, with `choices` | same | no |
+| A model several units share | `ok` from text search (`missing` = `["model_reference_ambiguous"]`), or `needs_clarification` (`ambiguous_model`) with `choices` if nothing is found | same | 1 unit when `ok`, else no |
 | A model no published document mentions | `empty`, `missing` = `["model_reference_unpublished"]` | `abstained`, `next_action` = `abstain` | no |
 | A brand but no model or fault code anywhere | `needs_clarification`, `reason_code` = `missing_model_or_code` | same | no |
 
