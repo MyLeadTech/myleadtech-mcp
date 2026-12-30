@@ -2,6 +2,8 @@
 
 Researched 2026-10-18 from each registry's own docs and forms. Re-check each form before sending; several of these change often.
 
+**Update 2026-12-30.** Unified public MCP entry point on `https://mcp.myleadtech.app/mcp/` (server version `0.5.0`, title `MyLeadTech HVAC`, registry name `app.myleadtech/mcp`): **11 tools** total (8 OEM manuals & account tools + 3 Guided Diagnostics tools: `start_diagnostic_session`, `submit_diagnostic_turn`, `get_diagnostic_summary`), authenticated via OAuth 2.1 ("Sign in with MyLeadTech") or company Bearer API key (`mlt_np_...`, scopes `knowledge.read`, `knowledge.answer`, `usage.read`, `agent.b2b`, `agent.b2c`). `https://agent.myleadtech.app/mcp/` remains active for backward compatibility only. The frozen local stdio package in this repository still has only the original 8 tools.
+
 **Update 2026-11-30.** The stdio package is FROZEN (no release, not on PyPI): registries point to the hosted server only. Tool count after the `lot/mcp-agents` deploy: 8 (`list_covered_brands` added).
 
 **Update 2026-11-14.** The hosted server exposes 7 tools (`resolve_equipment`, `search_hvac_documents`, `get_hvac_source`, `get_hvac_document_page`, `answer_hvac_question`, `lookup_fault_code`, `get_usage`), contract `ar-00/1`; its live card is `https://mcp.myleadtech.app/.well-known/mcp/server-card.json` (no need for the minimal card below). The stdio server is `0.4.0` (same 7 tools). The repository history was rewritten on 2026-11-14: any commit SHA pinned by a registry before that date (Glama included) no longer exists and must be re-pinned to the current `main`.
@@ -10,13 +12,13 @@ Common values:
 
 | Field | Value |
 | --- | --- |
-| One-line description | `HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.` |
+| One-line description | `HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.` |
 | Name | MyLeadTech HVAC |
 | Registry name | `app.myleadtech/mcp` |
 | Endpoint | `https://mcp.myleadtech.app/mcp/` (Streamable HTTP) |
 | Repo | `https://github.com/MyLeadTech/myleadtech-mcp` |
 | Website / docs | `https://myleadtech.app/developers/mcp` |
-| Auth | Bearer API key from `https://web.myleadtech.app` |
+| Auth | OAuth 2.1 ("Sign in with MyLeadTech") or Bearer API key (`mlt_np_...`) from `https://web.myleadtech.app` |
 | Category (where asked) | Developer tools / Reference & documentation (pick the closest) |
 
 Order: publish the GitHub repo first (every registry below reads it), then the official registry, then the rest. PulseMCP picks up the official registry on its own.
@@ -66,7 +68,7 @@ Order: publish the GitHub repo first (every registry below reads it), then the o
     "tools": [] }
   ```
   The `schemes` value is unverified: the docs only show `oauth2`. Smithery's CLI also takes `--config-schema` to collect the API key; for example `'{"type":"object","properties":{"apiKey":{"type":"string"}}}'`.
-- **Paste:** display name `MyLeadTech HVAC`, description `HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.`, homepage `https://myleadtech.app/developers/mcp`.
+- **Paste:** display name `MyLeadTech HVAC`, description `HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.`, homepage `https://myleadtech.app/developers/mcp`.
 - **Delay:** no stated review; listing appears after the scan.
 
 ## 3. Glama
@@ -80,7 +82,7 @@ Order: publish the GitHub repo first (every registry below reads it), then the o
   { "$schema": "https://glama.ai/mcp/schemas/server.json", "maintainers": ["GITHUB_USERNAME_OF_ORG_OWNER"] }
   ```
   Replace the placeholder with the maintainer's GitHub username. Check the schema URL in Glama's docs before committing.
-- **Paste:** name `MyLeadTech HVAC`, description `HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.`.
+- **Paste:** name `MyLeadTech HVAC`, description `HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.`.
 - **Delay:** not stated. Treat as days.
 
 ## 4. mcp.so
@@ -108,7 +110,7 @@ Order: publish the GitHub repo first (every registry below reads it), then the o
   | --- | --- |
   | Server Name | `MyLeadTech HVAC` |
   | Category | closest to developer tools / reference (pick from the dropdown) |
-  | Short Description | `HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.` |
+  | Short Description | `HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.` |
   | Repository, Website or Documentation | `https://github.com/MyLeadTech/myleadtech-mcp` |
   | Official MCP Registry Name (optional) | `app.myleadtech/mcp` (only after step 1 succeeds) |
   | This server supports remote connections | checked |

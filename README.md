@@ -1,21 +1,23 @@
 # MyLeadTech MCP
 
-> **FROZEN (30/11/2026): the local stdio package in this repository is frozen — no new features, not published to PyPI, no release planned.** Use the hosted server, `https://mcp.myleadtech.app/mcp/` (Streamable HTTP, API key in `Authorization: Bearer`). It is the reference implementation and the only one kept up to date. The stdio code below stays for reading and for clients that cannot reach the hosted endpoint.
+> **FROZEN (30/11/2026): the local stdio package in this repository is frozen — no new features, not published to PyPI, no release planned.** Use the hosted server, `https://mcp.myleadtech.app/mcp/` (Streamable HTTP, OAuth 2.1 or API key in `Authorization: Bearer`). It is the reference implementation and the only one kept up to date — it serves all **11 tools** (8 OEM manuals & account tools + 3 Guided Diagnostics tools), whereas the frozen local stdio package only exposes the original 8 tools.
 
-HVAC MCP server — fault codes, model lookup and answers cited to the OEM manual page.
+HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.
 
-This repository holds the connection details and registry metadata for the hosted MyLeadTech MCP server (the server itself runs at the endpoint below), plus a small local stdio server (`myleadtech_mcp/`) that forwards the same tools to the MyLeadTech REST API with your key.
+This repository holds the connection details and registry metadata for the hosted MyLeadTech MCP server (the server itself runs at the endpoint below), plus a frozen local stdio server (`myleadtech_mcp/`) that forwards the original 8 OEM manual tools to the MyLeadTech REST API with your key.
 
-- **Endpoint:** `https://mcp.myleadtech.app/mcp/`
+- **Endpoint:** `https://mcp.myleadtech.app/mcp/` (`https://agent.myleadtech.app/mcp/` remains active for backward compatibility only)
 - **Transport:** Streamable HTTP
-- **Auth:** API key from the [MyLeadTech dashboard](https://web.myleadtech.app), sent as `Authorization: Bearer <api_key>`. The site also lists OAuth sign-in with a MyLeadTech account for clients that support it.
+- **Auth:** OAuth 2.1 ("Sign in with MyLeadTech") or a company API key (`mlt_np_...`) from the [MyLeadTech dashboard](https://web.myleadtech.app), sent as `Authorization: Bearer <api_key>`. Scopes: `knowledge.read`, `knowledge.answer`, `usage.read`, `agent.b2b`, `agent.b2c`.
 - **Brands served:** the top 50 US HVAC brands — full list: [myleadtech.app/brands](https://myleadtech.app/brands)
 - **Contract:** `ar-00/1` (every response carries `contract_version` and the `MLT-Contract` header). Adding a field is not a breaking change; a breaking change ships as a new contract version with 12 months notice.
-- **Server card:** `https://mcp.myleadtech.app/.well-known/mcp/server-card.json` (same 8 tools as `tools/list`).
-- **Plans:** Sandbox 100 free units a month; Builder 2,000 and Production 15,000 units a month per company ([pricing](https://myleadtech.app/pricing#api)). Equipment lookups, sources, pages, usage, clarifying questions and empty results don't count. A retried request with the same `operation_id` / idempotency key is never charged twice (keys kept 7 days).
+- **Server card:** `https://mcp.myleadtech.app/.well-known/mcp/server-card.json` (all 11 tools as in `tools/list`).
+- **Plans:** Sandbox 100 free units a month; Builder 2,000 and Production 15,000 units a month per company ([pricing](https://myleadtech.app/pricing#api)). Equipment lookups, sources, pages, usage, clarifying questions and empty results don't count. Guided diagnostic sessions are capped at 10 units (B2B N2) or 5 units (B2C N1) per session, all turns included. A retried request with the same `operation_id` / idempotency key is never charged twice (keys kept 7 days).
 - **Rate limits:** 60 searches and fault-code lookups, 30 answers per minute (per server instance). A refused call returns `rate_limited` with `retry_after_seconds` and is not charged.
 
-## Tools
+## Tools (11 on hosted endpoint)
+
+The hosted server at `https://mcp.myleadtech.app/mcp/` exposes **11 tools**: 8 OEM manuals & account tools plus 3 Guided Diagnostics tools.
 
 | Tool | What it does | Parameters |
 | --- | --- | --- |
@@ -27,6 +29,9 @@ This repository holds the connection details and registry metadata for the hoste
 | `get_hvac_document_page` | Page or zone cited, as a PNG image. The PDF is not provided. Not billed. | `document_version_id`, `page_number`, `format` (`png` only), `region` |
 | `list_covered_brands` | The brands whose manuals are published, with models, generic references and documents per brand (same data as `GET /v1/catalog/brands`). Not billed. | none |
 | `get_usage` | Plan, monthly allowance, units used and remaining, and `window_end`. Not billed. | none |
+| `start_diagnostic_session` | Starts an interactive guided HVAC diagnostic (B2B N2 technician, scope `agent.b2b`, capped at 10 units/session) or safe homeowner triage (B2C N1, scope `agent.b2c`, capped at 5 units/session). All turns included; safety stops are free. | `utterance` (required), `brand`, `model_reference`, `external_ticket_id`, `idempotency_key`, `tier` |
+| `submit_diagnostic_turn` | Submits the next step answer (exactly one of `choice`, numeric `value` + `unit`, or free-text `utterance`) for an active diagnostic session. Scopes: `agent.b2b` / `agent.b2c`. Included in the session cap. | `session_id` (required), `choice` (`OK` \| `OUT_OF_RANGE` \| `OL` \| `IMPOSSIBLE`), `value`, `unit`, `utterance`, `measurement_index`, `turn_index` |
+| `get_diagnostic_summary` | Finalizes a diagnostic session and returns the structured handoff summary (for B2C N1 sessions, internal `pro_triage_notes` are never exposed). Scopes: `agent.b2b` / `agent.b2c`. Not billed. | `session_id` (required), `outcome`, `external_ticket_id` |
 
 - `operation_id` makes a retry replay the earlier result instead of charging again.
 - `brand` takes the brand as printed on the nameplate or its slug, in any case: `Carrier`, `Armstrong Air`, `Day & Night`, `armstrong_air`.
@@ -38,10 +43,11 @@ This repository holds the connection details and registry metadata for the hoste
 
 ## Recommended agent flow
 
-1. **Ask directly**: send the question (or the code) with the `brand` and `model_reference` exactly as written on the nameplate to `answer_hvac_question`, `lookup_fault_code` or `search_hvac_documents`. No pre-check is needed.
-2. **Ambiguous model**: an ambiguous (partial) `model_reference` is first searched in the question text (`missing` includes `model_reference_ambiguous` when passages are found). Only when nothing is found does the call return `needs_clarification` (`reason_code` `ambiguous_model`) with `choices`; `resolve_equipment` lists the same candidates (`coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]`). Ask the technician which one is on the nameplate. Never pick a suffix for them.
-3. **Coverage check (optional)**: `resolve_equipment` says `cited_only` when the catalogue does not list a reference but published documents cite it (they are in `published_documents`; search, answers and `lookup_fault_code` serve them). `not_covered` means no published document cites it. `list_covered_brands` tells which brands are served.
-4. **Read the status**, not just the HTTP code:
+1. **Default to 1-unit tools for single-turn lookups**: send the question (or the code) with the `brand` and `model_reference` exactly as written on the nameplate to `answer_hvac_question`, `lookup_fault_code` or `search_hvac_documents`. No pre-check is needed; when in doubt, answer with 1 unit first and offer guided diagnostics next.
+2. **Guided step-by-step troubleshooting**: call `start_diagnostic_session` (then `submit_diagnostic_turn` and `get_diagnostic_summary`) for interactive multi-step troubleshooting (up to 10 units B2B N2 / 5 units B2C N1 per session, all turns included).
+3. **Ambiguous model**: an ambiguous (partial) `model_reference` is first searched in the question text (`missing` includes `model_reference_ambiguous` when passages are found). Only when nothing is found does the call return `needs_clarification` (`reason_code` `ambiguous_model`) with `choices`; `resolve_equipment` lists the same candidates (`coverage` is `ambiguous`, `missing` is `["disambiguating_suffix"]`). Ask the technician which one is on the nameplate. Never pick a suffix for them.
+4. **Coverage check (optional)**: `resolve_equipment` says `cited_only` when the catalogue does not list a reference but published documents cite it (they are in `published_documents`; search, answers and `lookup_fault_code` serve them). `not_covered` means no published document cites it. `list_covered_brands` tells which brands are served.
+5. **Read the status**, not just the HTTP code:
 
 | What you sent | `search_hvac_documents` | `answer_hvac_question` | Billed |
 | --- | --- | --- | --- |
@@ -95,11 +101,11 @@ Paste into `.vscode/mcp.json`:
 }
 ```
 
-### Run it locally (stdio)
+### Run it locally (stdio — legacy, frozen)
 
-The repository also ships a local stdio server. It calls the MyLeadTech REST API with your key; no manual or index is bundled in this repository.
+The repository also ships a frozen local stdio server. It calls the MyLeadTech REST API with your key; no manual or index is bundled in this repository.
 
-Tools: the same eight as the hosted server. `lookup_fault_code` is on by default since 0.4.0; set `MYLEADTECH_ENABLE_LOOKUP_FAULT_CODE=0` to leave it out.
+**Tools (8 only):** this frozen local package only exposes the original **8 OEM manuals & account tools** (`resolve_equipment`, `search_hvac_documents`, `get_hvac_source`, `get_hvac_document_page`, `answer_hvac_question`, `lookup_fault_code`, `list_covered_brands`, `get_usage`). For all **11 tools** (including `start_diagnostic_session`, `submit_diagnostic_turn`, and `get_diagnostic_summary`), use the hosted server at `https://mcp.myleadtech.app/mcp/`. `lookup_fault_code` is on by default since 0.4.0; set `MYLEADTECH_ENABLE_LOOKUP_FAULT_CODE=0` to leave it out.
 
 ```bash
 pip install .
@@ -222,6 +228,7 @@ Response (shortened: 2 of the 4 claims; passages and envelope left out):
 
 - Developer docs: https://myleadtech.app/developers/docs
 - MCP guide: https://myleadtech.app/developers/mcp
+- Support Agents docs: https://myleadtech.app/developers/agents
 - REST OpenAPI spec: https://api.myleadtech.app/v1/openapi.json
 - Site: https://myleadtech.app
 - Get an API key: https://web.myleadtech.app
