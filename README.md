@@ -1,10 +1,10 @@
 # MyLeadTech MCP
 
-> **FROZEN (30/11/2026): the local stdio package in this repository is frozen — no new features, not published to PyPI, no release planned.** Use the hosted server, `https://mcp.myleadtech.app/mcp/` (Streamable HTTP, OAuth 2.1 or API key in `Authorization: Bearer`). It is the reference implementation and the only one kept up to date — it serves all **11 tools** (8 OEM manuals & account tools + 3 Guided Diagnostics tools), whereas the frozen local stdio package only exposes the original 8 tools.
-
 HVAC MCP server — fault codes, model lookup, cited OEM manual answers and guided diagnostics.
 
-This repository holds the connection details and registry metadata for the hosted MyLeadTech MCP server (the server itself runs at the endpoint below), plus a frozen local stdio server (`myleadtech_mcp/`) that forwards the original 8 OEM manual tools to the MyLeadTech REST API with your key.
+**Hosted server: `https://mcp.myleadtech.app/mcp/`** — one connector for all **11 tools** (8 OEM manuals & account tools + 3 Guided Diagnostics tools). Sign in with OAuth 2.1 ("Sign in with MyLeadTech") or use a company API key. Client setup: [Install](#install).
+
+This repository holds the connection details and registry metadata for the hosted MyLeadTech MCP server; the server itself runs at the address above.
 
 - **Endpoint:** `https://mcp.myleadtech.app/mcp/` (`https://agent.myleadtech.app/mcp/` remains active for backward compatibility only)
 - **Transport:** Streamable HTTP
@@ -240,3 +240,7 @@ Response (shortened: 2 of the 4 claims; passages and envelope left out):
 ## License
 
 MIT, for the files in this repository only (README and configuration). The MyLeadTech service and the manufacturer documents it cites are not covered.
+
+## Local stdio package
+
+> **FROZEN (30/11/2026): the local stdio package in this repository is frozen — no new features, not published to PyPI, no release planned.** Use the hosted server, `https://mcp.myleadtech.app/mcp/` (Streamable HTTP, OAuth 2.1 or API key in `Authorization: Bearer`). It is the reference implementation and the only one kept up to date — it serves all **11 tools** (8 OEM manuals & account tools + 3 Guided Diagnostics tools), whereas the frozen local stdio package only exposes the original 8 tools.
